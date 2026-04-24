@@ -6,24 +6,30 @@
 - Roadmap: [issue #{{ROADMAP_ISSUE}}](https://github.com/{{REPO}}/issues/{{ROADMAP_ISSUE}}) (pinned)
 - Conventions & stack: [CLAUDE.md](./CLAUDE.md)
 
-## Autopilot build (recommended)
-
-A Ralph-style autopilot loop picks the next unblocked issue, runs the Compound Engineering flow (`/ce:plan` → `/ce:work` → `/ce:review` → `/ce:compound` → ship), and exits. The loop restarts with a fresh Claude Code process each iteration.
+## Bootstrap (PRD → roadmap → autopilot)
 
 ```bash
 # one-time
 brew install gh
 gh auth status            # must be logged in as the repo owner
 docker info               # must be running
+gh repo create {{REPO}} --source . --private --push
+```
 
-# start the loop
-./autopilot.sh --verbose
+Then inside Claude Code:
 
-# or quiet mode, logs go to .ralph/logs/
-./autopilot.sh
+```
+/prd                # interactive PRD authoring → docs/PRD.md
+/roadmap-from-prd   # decomposes PRD into GitHub issues + pinned roadmap,
+                    # rewires the project files with the real roadmap number
+```
 
-# tail the latest log in another terminal
-./autopilot.sh --tail
+Then start the autopilot:
+
+```bash
+./autopilot.sh --verbose      # picks next unblocked issue, runs ce:plan→work→review→compound→ship, exits, repeats
+./autopilot.sh                # quiet — logs go to .ralph/logs/
+./autopilot.sh --tail         # tail the latest log in another terminal
 ```
 
 Loop stops when `gh issue list` returns 0 open issues (excluding roadmap #{{ROADMAP_ISSUE}}).
@@ -41,6 +47,7 @@ From inside Claude Code:
 /done-issue      # commit, PR, merge, tick roadmap, return to main
 ```
 
+Bootstrap skills: `/prd`, `/roadmap-from-prd`.
 Utility skills: `/validate`, `/status`, `/estimation`, `/brainstorm`,
 `/new-django-app`, `/new-model`, `/new-view`.
 

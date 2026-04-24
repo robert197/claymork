@@ -6,7 +6,12 @@
 claymork init my-project
 cd my-project
 gh repo create me/my-project --source . --private --push
-gh issue create --title "Roadmap" --body-file docs/roadmap-template.md
+
+# inside Claude Code:
+/prd                  # interactive PRD authoring → docs/PRD.md
+/roadmap-from-prd     # decomposes PRD into GitHub issues + pinned roadmap
+
+# back in shell:
 ./autopilot.sh --verbose
 ```
 
@@ -40,15 +45,17 @@ Run from inside Claude Code with `/skill-name`.
 
 | | |
 |---|---|
-| `/next-issue`     | Pick next unblocked roadmap item, branch it. |
-| `/done-issue`     | Validate, PR, merge, tick roadmap, return to main. |
-| `/status`         | Where the build stands. |
-| `/validate`       | `make lint && make test && make manage CMD=check`. |
-| `/brainstorm`     | Capture intent before `/ce:plan`. |
-| `/estimation`     | RICE + Fibonacci sizing. |
-| `/new-django-app` | Scaffold a Django app. |
-| `/new-model`      | Model + admin + migration + factory + tests. |
-| `/new-view`       | View + URL + template + tests. |
+| `/prd`               | Interactive PRD authoring → `docs/PRD.md`. |
+| `/roadmap-from-prd`  | Decompose PRD into GitHub issues + pinned roadmap, rewire project files. |
+| `/next-issue`        | Pick next unblocked roadmap item, branch it. |
+| `/done-issue`        | Validate, PR, merge, tick roadmap, return to main. |
+| `/status`            | Where the build stands. |
+| `/validate`          | `make lint && make test && make manage CMD=check`. |
+| `/brainstorm`        | Capture intent before `/ce:plan`. |
+| `/estimation`        | RICE + Fibonacci sizing. |
+| `/new-django-app`    | Scaffold a Django app. |
+| `/new-model`         | Model + admin + migration + factory + tests. |
+| `/new-view`          | View + URL + template + tests. |
 
 Plus the `compound-engineering` plugin's `/ce:plan`, `/ce:work`, `/ce:review`, `/ce:compound`.
 

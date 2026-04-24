@@ -42,24 +42,42 @@ cd my-project
 gh repo create <owner/repo> --source . --private --push
 ```
 
-## 4. Create the roadmap issue
+## 4. Author the PRD + generate the roadmap
+
+Open the project in Claude Code:
 
 ```bash
-gh issue create \
-  --title "Roadmap" \
-  --body-file docs/roadmap-template.md
-# note the issue number returned, e.g. #1
-gh issue pin <N>
+claude
 ```
 
-Re-substitute the real roadmap number into a few files:
+Then run two skills:
 
-```bash
-grep -rl '{{ROADMAP_ISSUE}}' .   # should be empty after init; if not, edit:
-sed -i '' 's/ROADMAP_ISSUE=1/ROADMAP_ISSUE=<N>/' .ralphrc autopilot.sh
+```
+/prd
 ```
 
-(Or just answer the real number when `claymork init` prompted.)
+Interactive — Claude asks one section at a time (problem, users, scope, stack, features, constraints, success metrics). Output: `docs/PRD.md`.
+
+Edit the PRD until you're happy, then:
+
+```
+/roadmap-from-prd
+```
+
+This:
+1. Reads `docs/PRD.md`.
+2. Decomposes it into Phase 0 (bootstrap) → Phase 1 (domain) → Phase 2 (MVP) → Phase 3 (ship) issues with `← #dep` cross-refs.
+3. Previews the full list. You confirm with `y`.
+4. Creates each issue via `gh issue create`.
+5. Builds the roadmap body, creates + pins it.
+6. Rewires the real roadmap issue number into `.ralphrc`, `autopilot.sh`, `.ralph/PROMPT.md`, and the workflow skills.
+7. Commits the rewire.
+
+Pass `--dry-run` to preview without creating anything:
+
+```
+/roadmap-from-prd --dry-run
+```
 
 ## 5. Kick off the loop
 

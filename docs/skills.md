@@ -2,6 +2,13 @@
 
 claymork ships these skills under `.claude/skills/` in every stamped project. All are **user-invokable** (`/skill-name` from inside Claude Code).
 
+## Bootstrap skills (run once per project)
+
+| Skill | Purpose |
+|-------|---------|
+| `/prd`               | Interactive PRD authoring. Walks you through problem, users, scope, stack, features, constraints, success metrics. Outputs `docs/PRD.md`. |
+| `/roadmap-from-prd`  | Reads `docs/PRD.md`, decomposes into Phase 0–3 GitHub issues with `← #dep` references, creates them via `gh`, builds + pins the roadmap issue, rewires the placeholder roadmap number into `.ralphrc`, `autopilot.sh`, `.ralph/PROMPT.md`, and the workflow skills. Has `--dry-run`. |
+
 ## Workflow skills
 
 | Skill | Purpose |

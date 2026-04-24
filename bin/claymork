@@ -103,8 +103,13 @@ cmd_init() {
 Next steps:
   cd $slug
   gh repo create $REPO --source . --private --push
-  gh issue create --title "Roadmap" --body-file docs/roadmap-template.md   # then pin it, note the number
-  # update ROADMAP_ISSUE in CLAUDE.md, .ralphrc, .ralph/PROMPT.md, autopilot.sh, skills/*
+
+  # Then inside Claude Code:
+  /prd                 # interactive PRD authoring → docs/PRD.md
+  /roadmap-from-prd    # decomposes PRD into GitHub issues + pinned roadmap,
+                       # rewires the placeholder roadmap number into project files
+
+  # Then start the loop:
   ./autopilot.sh --verbose
 
 Read CLAUDE.md and docs/ to customize stack, design tokens, and conventions.
