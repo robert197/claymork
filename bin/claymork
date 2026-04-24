@@ -1,0 +1,173 @@
+#!/usr/bin/env bash
+# claymork — Claude-oriented framework CLI.
+# Stamps the template/ tree into a new project, substitutes placeholders.
+#
+# Usage:
+#   claymork init <project-slug>
+#   claymork upgrade            # re-stamp skills/ + .ralph/ from latest framework (preserves CLAUDE.md)
+#   claymork skills [list]      # list bundled skills
+#   claymork doctor             # check toolchain (gh, docker, claude)
+#   claymork --version
+
+set -euo pipefail
+
+CLAYMORK_VERSION="0.1.0"
+CLAYMORK_HOME="${CLAYMORK_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+TEMPLATE_DIR="$CLAYMORK_HOME/template"
+
+GREEN='\033[0;32m'; YELLOW='\033[1;33m'; RED='\033[0;31m'
+BLUE='\033[0;34m'; DIM='\033[2m'; NC='\033[0m'
+
+die() { echo -e "${RED}error:${NC} $*" >&2; exit 1; }
+info() { echo -e "${BLUE}==>${NC} $*"; }
+ok() { echo -e "${GREEN}✓${NC} $*"; }
+warn() { echo -e "${YELLOW}!${NC} $*"; }
+
+prompt() {
+    local var_name="$1" question="$2" default="${3:-}"
+    local answer
+    if [ -n "$default" ]; then
+        read -r -p "$question [$default]: " answer
+        answer="${answer:-$default}"
+    else
+        read -r -p "$question: " answer
+    fi
+    [ -n "$answer" ] || die "answer required for $var_name"
+    eval "$var_name=\"\$answer\""
+}
+
+slugify() {
+    echo "$1" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]\+/-/g; s/^-//; s/-$//'
+}
+
+# Substitute {{VAR}} placeholders in a file in place.
+# Vars passed as VAR=VALUE pairs.
+substitute() {
+    local file="$1"; shift
+    local tmp; tmp=$(mktemp)
+    cp "$file" "$tmp"
+    for kv in "$@"; do
+        local key="${kv%%=*}"
+        local val="${kv#*=}"
+        local esc
+        esc=$(printf '%s' "$val" | sed 's/[&/\]/\\&/g')
+        sed -i.bak "s/{{${key}}}/${esc}/g" "$tmp"
+        rm -f "$tmp.bak"
+    done
+    mv "$tmp" "$file"
+}
+
+cmd_init() {
+    local slug="${1:-}"
+    [ -n "$slug" ] || die "usage: claymork init <project-slug>"
+    [ -e "$slug" ] && die "$slug already exists"
+
+    info "Initializing claymork project: $slug"
+
+    PROJECT_SLUG="$slug"
+    prompt PROJECT_NAME "Project display name" "$slug"
+    prompt REPO "GitHub repo (owner/repo)" "$(git config --get user.name 2>/dev/null || echo me)/$slug"
+    prompt DJANGO_APP "Primary Django app name" "$(echo "$slug" | tr -d -)"
+    prompt ROADMAP_ISSUE "Roadmap issue number (create later in GitHub)" "1"
+
+    info "Stamping template..."
+    cp -R "$TEMPLATE_DIR" "$slug"
+
+    # Rename dotfile templates that ship as 'dot-' so cp picks them up reliably.
+    # (template uses real dotfiles, but cp -R handles them; this is a no-op safety net.)
+
+    # Substitute placeholders in every text file.
+    find "$slug" -type f \
+        ! -path '*/.git/*' \
+        ! -name '*.png' ! -name '*.jpg' ! -name '*.jpeg' ! -name '*.gif' \
+        ! -name '*.ico' ! -name '*.pdf' ! -name '*.woff*' \
+        -print0 | while IFS= read -r -d '' f; do
+            if grep -q '{{' "$f" 2>/dev/null; then
+                substitute "$f" \
+                    "PROJECT_NAME=$PROJECT_NAME" \
+                    "PROJECT_SLUG=$PROJECT_SLUG" \
+                    "REPO=$REPO" \
+                    "ROADMAP_ISSUE=$ROADMAP_ISSUE" \
+                    "DJANGO_APP=$DJANGO_APP" \
+                    "CLAYMORK_VERSION=$CLAYMORK_VERSION"
+            fi
+        done
+
+    chmod +x "$slug/autopilot.sh" 2>/dev/null || true
+
+    (cd "$slug" && git init -q && git add -A && git commit -q -m "chore: bootstrap from claymork v$CLAYMORK_VERSION" 2>/dev/null || true)
+
+    ok "Project ready: ./$slug"
+    cat <<EOF
+
+Next steps:
+  cd $slug
+  gh repo create $REPO --source . --private --push
+  gh issue create --title "Roadmap" --body-file docs/roadmap-template.md   # then pin it, note the number
+  # update ROADMAP_ISSUE in CLAUDE.md, .ralphrc, .ralph/PROMPT.md, autopilot.sh, skills/*
+  ./autopilot.sh --verbose
+
+Read CLAUDE.md and docs/ to customize stack, design tokens, and conventions.
+EOF
+}
+
+cmd_upgrade() {
+    [ -d ".claude/skills" ] || die "not in a claymork project (no .claude/skills)"
+    info "Upgrading skills + ralph contract from framework..."
+    cp -R "$TEMPLATE_DIR/.claude/skills/." ".claude/skills/"
+    cp "$TEMPLATE_DIR/.ralph/PROMPT.md" ".ralph/PROMPT.md"
+    cp "$TEMPLATE_DIR/.ralph/AGENT.md" ".ralph/AGENT.md"
+    warn "Re-substitute placeholders in upgraded files. Run: claymork resubst"
+    ok "Upgraded. Review diff: git diff"
+}
+
+cmd_skills() {
+    info "Bundled skills:"
+    for d in "$TEMPLATE_DIR/.claude/skills/"*/; do
+        local name; name=$(basename "$d")
+        local desc; desc=$(grep -m1 '^description:' "$d/SKILL.md" 2>/dev/null | sed 's/^description: *//')
+        printf "  ${GREEN}%-22s${NC} %s\n" "$name" "$desc"
+    done
+}
+
+cmd_doctor() {
+    local fail=0
+    for tool in git gh docker claude; do
+        if command -v "$tool" >/dev/null 2>&1; then
+            ok "$tool: $(command -v "$tool")"
+        else
+            warn "$tool: NOT FOUND"
+            fail=1
+        fi
+    done
+    if command -v gh >/dev/null 2>&1; then
+        gh auth status 2>&1 | sed 's/^/    /' || true
+    fi
+    [ $fail -eq 0 ] && ok "ready" || warn "install missing tools before claymork init"
+}
+
+main() {
+    case "${1:-}" in
+        init)     shift; cmd_init "$@" ;;
+        upgrade)  shift; cmd_upgrade "$@" ;;
+        skills)   shift; cmd_skills "$@" ;;
+        doctor)   cmd_doctor ;;
+        --version|-V) echo "claymork v$CLAYMORK_VERSION" ;;
+        --help|-h|"") cat <<EOF
+claymork v$CLAYMORK_VERSION — Claude-oriented framework
+
+Commands:
+  init <slug>     Stamp a new project from the framework template
+  upgrade         Re-copy bundled skills + ralph contract into existing project
+  skills          List bundled skills with descriptions
+  doctor          Verify required tools (git, gh, docker, claude)
+  --version       Print version
+
+Docs: $CLAYMORK_HOME/docs/
+EOF
+            ;;
+        *) die "unknown command: $1 (try --help)" ;;
+    esac
+}
+
+main "$@"
